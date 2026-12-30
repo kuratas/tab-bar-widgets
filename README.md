@@ -5,7 +5,7 @@ Buttons and labels in the Emacs tab bar, defined as a list.
 ![The bar in an Emacs Lisp buffer, and in a Markdown buffer where a preview button appears](images/screenshot.png)
 
 - Buttons light up while the thing they toggle is open.
-- Buttons can appear only in some major modes. The example above adds a preview button in Markdown.
+- Buttons can appear only in some major modes. In the screenshot, a preview button appears in Markdown.
 - Commands act on the window you were editing in, even when a sidebar or a terminal is selected.
 - Buttons for packages you have not installed stay hidden.
 - Tooltips show the key bound to the command.
@@ -24,20 +24,12 @@ Emacs 30.1 or later (tested on 31.1 on Linux). There are no other dependencies.
 
 ## Defining widgets
 
-This example uses icons from [nerd-icons](https://github.com/rainstormstudio/nerd-icons.el), and toggles [treemacs](https://github.com/Alexander-Miller/treemacs) and [markdown-sidecar](https://github.com/kuratas/markdown-sidecar).
-
 ```elisp
-(setq tab-bar-widgets-icon-function #'nerd-icons-codicon
-      tab-bar-widgets-left
-      '((:icon "nf-cod-layout_sidebar_left" :help "Toggle the sidebar"
-         :command treemacs :active treemacs-get-local-window)
-        (:label tab-bar-widgets-project-name :help "Switch project"
-         :command project-switch-project))
-      tab-bar-widgets-right
-      '((:icon "nf-cod-open_preview" :help "Toggle the Markdown preview"
+(setq tab-bar-widgets-right
+      '((:label "Preview" :help "Toggle the Markdown preview"
          :modes (markdown-mode markdown-ts-mode)
          :command markdown-sidecar :active markdown-sidecar-active-p)
-        (:icon "nf-cod-symbol_event" :help "Run a command"
+        (:label "M-x" :help "Run a command"
          :command execute-extended-command)))
 ```
 
@@ -56,6 +48,62 @@ Every key is optional.
 Functions run whenever the tab bar is redrawn, so keep them fast. A widget whose function signals an error is hidden, and the others stay.
 
 In the right-hand list, put widgets that come and go first, so that the others keep their place.
+
+## Example: the bar in the screenshot
+
+This is the author's setup, with the parts that depend on the rest of the configuration simplified. It needs [nerd-icons](https://github.com/rainstormstudio/nerd-icons.el) and its font. The buttons use [treemacs](https://github.com/Alexander-Miller/treemacs), [markdown-sidecar](https://github.com/kuratas/markdown-sidecar), and [ghostel](https://github.com/dakra/ghostel) to run a shell and [herdr](https://herdr.dev) in a panel at the bottom. Leave out the ones you do not use.
+
+```elisp
+(require 'nerd-icons)
+
+(defun my/dock-toggle (name program)
+  "Toggle a panel at the bottom running PROGRAM in terminal buffer NAME."
+  (require 'ghostel)
+  (let* ((buffer (get-buffer-create name))
+         (window (get-buffer-window buffer)))
+    (if window
+        (delete-window window)
+      (select-window
+       (display-buffer-in-side-window
+        buffer '((side . bottom) (window-height . 0.4))))
+      (unless (get-buffer-process buffer)
+        (ghostel-exec buffer program)))))
+
+(defun my/terminal-toggle () (interactive) (my/dock-toggle "*terminal*" shell-file-name))
+(defun my/terminal-open-p () (get-buffer-window "*terminal*"))
+(defun my/herdr-toggle () (interactive) (my/dock-toggle "*herdr*" "herdr"))
+(defun my/herdr-open-p () (get-buffer-window "*herdr*"))
+
+(defun my/project-label ()
+  (concat (tab-bar-widgets-project-name) " "
+          (nerd-icons-codicon "nf-cod-chevron_down" :height 0.8)))
+
+(use-package tab-bar-widgets
+  :vc (:url "https://github.com/kuratas/tab-bar-widgets" :rev :newest)
+  :custom
+  (tab-bar-widgets-icon-function
+   (lambda (name) (nerd-icons-codicon name :height 1.2)))
+  (tab-bar-widgets-left
+   '((:icon "nf-cod-layout_sidebar_left" :help "Toggle the sidebar"
+      :command treemacs :active treemacs-get-local-window)
+     (:label my/project-label :help "Switch project"
+      :command project-switch-project)))
+  (tab-bar-widgets-right
+   '((:icon "nf-cod-open_preview" :help "Toggle the Markdown preview"
+      :modes (markdown-ts-mode markdown-mode)
+      :command markdown-sidecar :active markdown-sidecar-active-p)
+     (:icon "nf-cod-go_to_file" :help "Find a file in the project"
+      :command project-find-file)
+     (:icon "nf-cod-symbol_event" :help "Run a command"
+      :command execute-extended-command)
+     (:icon "nf-cod-hubot" :help "Toggle herdr"
+      :command my/herdr-toggle :active my/herdr-open-p)
+     (:icon "nf-cod-terminal" :help "Toggle the terminal"
+      :command my/terminal-toggle :active my/terminal-open-p)))
+  :custom-face
+  (tab-bar-widgets-active ((t (:foreground "#7aa2f7"))))
+  :config (tab-bar-widgets-mode 1))
+```
 
 ## Options
 
